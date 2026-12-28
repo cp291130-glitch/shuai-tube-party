@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>甩甩泳圈大亂鬥</title>
+<meta name="description" content="3D 拖曳泳圈派對遊戲：一人開船甩人，最多四隻動物抓緊泳圈。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=LXGW+Marker+Gothic&display=swap">
+<style>
+:root{color-scheme:light;--ink:#07364a;--deep:#0a5a78;--vest:#ff6a1f;--sun:#ffd52e;--foam:#f4fdff;--line:#bfe6ee}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#17b3c9;color:var(--ink);font:17px/1.45 Huninn,"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+h1,h2,.go,#msg,#count{font-family:"LXGW Marker Gothic",Huninn,"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif;font-weight:400}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;touch-action:manipulation;background:#fff;border-radius:12px;padding:6px 14px}
+button:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.go{background:var(--vest);color:#2b0d00;font-size:26px;border-radius:16px;padding:8px 28px;box-shadow:0 5px 0 #b9420b}
+.go:active{transform:translateY(4px);box-shadow:0 1px 0 #b9420b}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c" aria-label="遊戲畫面"></canvas>
+
+<style>
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+#menu h1{margin:0;padding:clamp(10px,3vh,30px) 16px 0;font-size:clamp(38px,9.5vw,68px);line-height:1.05;text-align:center;color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill}
+.panel{pointer-events:auto;background:var(--foam);width:min(780px,100%);max-height:66%;overflow:auto;border-radius:24px 24px 0 0;padding:14px 16px max(14px,env(safe-area-inset-bottom));display:grid;gap:10px}
+.seats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.seat{padding:6px 2px;border-radius:16px;background:#dcf4f8;display:grid;justify-items:center;line-height:1.2;font-size:15px}
+.seat img{width:min(14vw,62px);aspect-ratio:1}.seat small{font-size:13px;color:#2c6072}
+.seat.drv{background:var(--sun)}.seat.hu{box-shadow:inset 0 0 0 3px var(--vest)}
+.opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.opts button,.seg button{padding:6px 4px;font-size:15px;line-height:1.2;background:#dcf4f8}
+[aria-pressed=true]{background:var(--ink)!important;color:#fff}
+.line{display:flex;flex-wrap:wrap;gap:8px}.seg{display:flex;gap:3px;flex:1 1 210px}.seg button{flex:1}
+.last{display:flex;gap:10px;align-items:center}.last .go{flex:1}
+@media(max-height:560px){.panel{max-height:74%;gap:7px;padding-top:8px}#menu h1{font-size:34px}.seat img{width:38px}}
+</style>
+<main id="menu">
+  <h1>甩甩泳圈大亂鬥</h1>
+  <div class="panel">
+    <div class="seg" id="role"><button id="roleR" data-r="1">我抓泳圈</button><button id="roleD" data-r="0">我來開船甩人</button></div>
+    <div class="seats" id="seats"></div>
+    <div class="opts" id="maps"></div>
+    <div class="line"><div class="seg" id="durs"></div><div class="seg" id="diffs"></div></div>
+    <div class="line"><div class="seg"><button id="sticky" aria-pressed="false">黏黏手（小小孩、單手玩）</button><button id="phone">用手機當把手</button></div></div>
+    <div class="last"><button id="mute" aria-pressed="false">靜音</button><button id="how">玩法</button><button class="go" id="play">開船！</button></div>
+  </div>
+</main>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;gap:8px;padding:10px 12px;align-items:center}
+#hud button{pointer-events:auto}
+.top{display:flex;gap:8px;width:min(900px,100%);align-items:center}
+.pill{background:var(--foam);border-radius:12px;padding:5px 12px;min-height:40px;display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill b{font-size:22px;font-weight:400}.sp{flex:1}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:min(900px,100%)}
+.card{background:#f4fdffe0;border-radius:14px;padding:4px 8px;display:grid;grid-template-columns:36px minmax(0,1fr);gap:0 6px;align-items:center;font-size:14px;line-height:1.2}
+.card img{width:36px;height:36px;grid-row:span 2}.card.off{background:#ffb79ae8}.card.hu{box-shadow:inset 0 0 0 3px var(--vest)}
+.card span{display:flex;justify-content:space-between;white-space:nowrap}
+.g{height:12px;border-radius:6px;background:#9fcbd6;overflow:hidden;position:relative}.g i{position:absolute;inset:0;background:#18a558;transform-origin:0 50%}
+.g u{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ink);transform-origin:0 50%}
+#msg{margin-top:4vh;font-size:clamp(30px,8vw,54px);line-height:1.1;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;text-align:center;opacity:0;transition:opacity .2s}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(90px,28vw,190px);color:var(--sun);-webkit-text-stroke:14px var(--ink);paint-order:stroke fill}
+#act{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:clamp(96px,24vw,132px);height:clamp(96px,24vw,132px);border-radius:50%;background:var(--vest);color:#2b0d00;font-size:24px;box-shadow:0 7px 0 #b9420b;touch-action:none;line-height:1.1}
+#act.on{transform:translateY(5px);box-shadow:0 2px 0 #b9420b}
+#tip{position:absolute;left:16px;bottom:max(22px,env(safe-area-inset-bottom));max-width:calc(100% - 180px);background:#f4fdffe0;border-radius:12px;padding:8px 12px;font-size:15px}
+@media(max-width:520px){.card{grid-template-columns:minmax(0,1fr);padding:4px 6px}.card img{display:none}.pill{padding:5px 9px;font-size:15px}}
+</style>
+<section id="hud" hidden>
+  <div class="top"><span class="pill"><b id="time">1:30</b></span><span class="pill">落水 <b id="dunk">0</b></span><span class="pill" id="water" hidden></span><span class="sp"></span><button id="pause">暫停</button></div>
+  <div class="cards" id="cards"></div>
+  <div id="msg" role="status"></div><div id="count" hidden></div>
+  <div id="tip"></div><button id="act">抓緊</button>
+</section>
+
+<style>
+.dlg{position:fixed;inset:0;background:#07364aa8;display:grid;place-items:center;padding:14px;overflow:auto}
+.box{background:var(--foam);border-radius:24px;padding:18px;width:min(560px,100%);display:grid;gap:12px}
+.box h2{margin:0;font-size:32px;line-height:1.1}.box p{margin:0}
+.pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.pick.six{grid-template-columns:repeat(6,minmax(0,1fr))}
+.pick button{padding:4px 2px;font-size:14px;background:#dcf4f8;display:grid;justify-items:center;line-height:1.2}.pick img{width:100%;max-width:58px;aspect-ratio:1}
+.dev{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.dev button{background:#dcf4f8;padding:4px;font-size:15px;line-height:1.2}
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.btns button:not(.go){background:#dcf4f8}
+.rank{display:grid;gap:6px;margin:0;padding:0;list-style:none}.rank li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;background:#dcf4f8;border-radius:14px;padding:4px 14px 4px 6px}.rank li:first-child{background:var(--sun)}.rank img{width:44px}.rank b{font-size:24px;font-weight:400}.rank small{font-size:14px;display:block}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0}.keys dt{color:#a83c00}.keys dd{margin:0}
+#qr{display:grid;justify-items:center}#qr svg{width:min(220px,56vw);height:auto;background:#fff;border-radius:12px}
+#code{font-size:30px;letter-spacing:4px;user-select:text}
+</style>
+<div class="dlg" id="edD" hidden><div class="box"><h2 id="edT"></h2><div class="pick" id="edA"></div><div class="pick six" id="edU"></div><div class="dev" id="edV"></div><div class="btns"><button class="go" data-close>完成</button></div></div></div>
+<div class="dlg" id="howD" hidden><div class="box"><h2>怎麼玩</h2><p>船長急轉彎把大家甩進湖裡，泳圈上的人撐到時間結束。繩子繃緊、撞到東西都會掉握力，握力歸零就落水，幾秒後會游回來。</p><dl class="keys"><dt>觸控、滑鼠</dt><dd>畫面左右拖曳轉向，按住橘色圓鈕抓緊或衝刺</dd><dt>方向鍵</dt><dd>左右轉向，Enter 抓緊或衝刺，船長按下鍵減速</dd><dt>WASD</dt><dd>第二位玩家，空白鍵抓緊或衝刺</dd><dt>遊戲手把</dt><dd>左搖桿轉向，A 鍵抓緊或衝刺</dd><dt>抓緊</dt><dd>握力掉得慢，但手會酸，也比較難轉向</dd><dt>湖上道具</dt><dd>船撿紅球變岩漿、藍球結冰；泳圈撿星星加 5 分、綠球得強力膠</dd></dl><div class="btns"><button class="go" data-close>知道了</button></div></div></div>
+<div class="dlg" id="phD" hidden><div class="box"><h2>用手機當把手</h2><p id="phT">連線中…</p><div id="qr"></div><p>配對代碼 <span id="code"></span></p><p id="phN"></p><div class="btns"><button class="go" data-close>完成</button><button id="bePad">這台裝置就是把手</button></div></div></div>
+<div class="dlg" id="paD" hidden><div class="box"><h2>休息一下</h2><div class="btns"><button class="go" id="resume">繼續</button><button id="restart">重新開始</button><button id="home">回選單</button></div></div></div>
+<div class="dlg" id="endD" hidden><div class="box"><h2 id="endT"></h2><p id="endP"></p><ol class="rank" id="rank"></ol><div class="btns"><button class="go" id="swap">換人開船</button><button id="again">再玩一次</button><button id="home2">回選單</button></div></div></div>
+
+<style>
+#pad{position:fixed;inset:0;background:var(--deep);color:#fff;display:flex;flex-direction:column;gap:12px;padding:14px 16px max(18px,env(safe-area-inset-bottom));touch-action:none}
+#pad h2{margin:0;font-size:28px}#pad p{margin:0}#padS{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;color:var(--ink)}#padS button{padding:4px 2px;font-size:14px;line-height:1.2;display:grid;justify-items:center}#padS img{width:100%;max-width:54px}
+#padZ{flex:1;border-radius:24px;background:#0f7896;position:relative;padding-top:14px;font-size:20px;overflow:hidden;text-align:center}
+#knob{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px;border-radius:50%;background:var(--sun);box-shadow:0 6px 0 #b98f00}
+#padH{height:26%;min-height:96px;border-radius:24px;background:var(--vest);color:#2b0d00;font-size:30px;touch-action:none}#padH.on{background:#ffa16e}
+</style>
+<section id="pad" hidden><h2 id="padT">選一個座位</h2><p id="padP" role="status">尋找大螢幕中…</p><div id="padS"></div><div id="padZ">在這裡左右滑<div id="knob"></div></div><button id="padH">按住抓緊</button></section>
+
+<script src="vendor/three.min.js"></script>
+<script src="game.js"></script>
+</body></html>
