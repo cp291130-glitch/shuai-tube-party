@@ -30,7 +30,7 @@
 - `index.html`：畫面和樣式
 - `game.js`：遊戲程式。動物在 `ANIMALS`、地圖在 `MAPS`、每局長度在 `DURS`、難度在 `DIFFS`
 - `vendor/three.min.js`：[Three.js](https://threejs.org) r128，MIT 授權
-- `vendor/peerjs.min.js`、`vendor/qrcode.js`：手機連線和 QR code，MIT 授權
+- `vendor/peerjs.min.js`、`vendor/mqtt.min.js`、`vendor/qrcode.js`：手機連線和 QR code，MIT 授權
 
 模型用程式畫出來，聲音即時合成，沒有外部圖片或音檔。字型來自 Google Fonts，離線時改用系統字型。
 
@@ -38,4 +38,4 @@
 
 在大螢幕的選單按「用手機當把手」，手機掃 QR code、選座位就能玩，不用登入。沒有相機時，在手機打開遊戲，按「用手機當把手」→「這台裝置要當把手」，再輸入代碼。
 
-手機和大螢幕用 WebRTC 直接連線，[PeerJS](https://peerjs.com) 的公用伺服器負責配對。只傳座位、轉向和按鍵，不傳個人資料。連同一個 Wi-Fi 最穩；有些公司、學校或醫院的網路會擋，可以改用手機熱點。QR code 要從 https 網址開啟遊戲才會出現。
+兩邊會同時試兩條路：WebRTC 直連（由 [PeerJS](https://peerjs.com) 公用伺服器配對），以及 EMQX、HiveMQ 的公用 MQTT 中繼。能直連就直連，網路擋住時自動走中繼，反應會慢一點。只傳座位、轉向和按鍵，不傳個人資料。QR code 要從 https 網址開啟遊戲才會出現。

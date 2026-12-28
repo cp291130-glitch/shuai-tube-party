@@ -369,46 +369,58 @@ holdBtn($('act'),v=>touch.act=v);
 
 /* ---------- 手機把手：即時連線 ---------- */
 let room=null,hosting=false,padMode=false,code='',pubT=0;
-/* 手機和大螢幕用 WebRTC 直接連線；PeerJS 的公用伺服器只負責配對 */
-const NET='shuai-tube-party-',peerOpt=window.PEER_OPT||{};
+/* 手機和大螢幕同時走兩條路：
+   1. WebRTC 直連（PeerJS 配對），延遲最低
+   2. 公用 MQTT 中繼，網路擋住直連時使用
+   每則訊息都是完整狀態並帶流水號 n，兩條路收到的舊訊息直接丟掉。 */
+const NET='shuai-tube-party-',peerOpt=window.PEER_OPT||{},RELAY=window.RELAY_OPT||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 const newCode=()=>Array.from({length:6},()=>'abcdefhkmnprstuvwxyz'[R()*20|0]).join('');
-const links=new Map();let myState={},tellT=0;
+const myId=Array.from({length:12},()=>'abcdefghijklmnopqrstuvwxyz0123456789'[R()*36|0]).join(''),now=()=>performance.now();
+const links=new Map();let myState={},seq=0,relays=[],rtc=null; // links：對方 id → {p 狀態, t 收到時間, n, via, c}
 const peersNow=()=>[{peer:'me',sameTab:true,presence:myState},...[...links].map(([k,l])=>({peer:k,sameTab:false,presence:l.p}))];
 const fire=()=>{const ps=peersNow();if(padMode)padPeers(ps);else if(hosting)hostPeers(ps)};
-const tell=()=>links.forEach(l=>{if(l.c.open)try{l.c.send(myState)}catch(e){}});
-const makeRoom=()=>({peers:peersNow,presence:async p=>{myState={...myState,...p};
-  if(!padMode)return tell();const now=performance.now();if(now-tellT>30){tellT=now;tell()}else if(!tell.w)tell.w=setTimeout(()=>{tell.w=0;tellT=performance.now();tell()},32)}});
-const link=c=>{const l={c,p:{},t:performance.now()};c.on('open',()=>{links.set(c.peer,l);try{c.send(myState)}catch(e){}fire()});
-  c.on('data',d=>{if(!d||typeof d!=='object')return;l.p=d;l.t=performance.now();if(links.get(c.peer)===l)fire()});
-  const bye=()=>{if(links.get(c.peer)===l){links.delete(c.peer);fire()}};c.on('close',bye);c.on('error',bye);l.bye=bye;return l};
-let hostP=null;const netHost=()=>hostP||(hostP=new Promise(ok=>{if(!window.Peer)return ok(null);let tries=0;const open=()=>{code=newCode();const p=new Peer(NET+code,peerOpt);
-  p.on('open',()=>{room=makeRoom();ok(room)});p.on('connection',link);p.on('disconnected',()=>{setTimeout(()=>{if(!p.destroyed&&p.disconnected)try{p.reconnect()}catch(e){}},1500)});
-  p.on('error',e=>{if(e.type==='unavailable-id'&&!room&&tries++<3){p.destroy();open()}else if(!room){p.destroy();hostP=null;ok(null)}})};open();setTimeout(()=>{if(!room){hostP=null;ok(null)}},15000)}));
-setInterval(()=>{if(padMode)tell();else if(hosting){const n=performance.now();links.forEach(l=>{if(n-l.t>5000){try{l.c.close()}catch(e){}l.bye()}})}},500);
-let padPeer=null,padC='';const netPad=c=>{padC=c;$('padJ').hidden=true;$('padP').textContent='連線中…';if(!window.Peer){$('padP').textContent='連線元件載入失敗，請重新整理';return}
-  const go=()=>{if(padC!==c||links.size||!padPeer||padPeer.destroyed)return;if(padPeer.disconnected){try{padPeer.reconnect()}catch(e){}return void setTimeout(go,2000)}const l=link(padPeer.connect(NET+c,{reliable:true})),b=l.bye;l.c.on('close',()=>{b();setTimeout(go,1500)});clearTimeout(go.t);go.t=setTimeout(()=>{if(!links.size){$('padP').textContent='還連不上，重試中。請確認大螢幕還開著，或把手機和大螢幕連到同一個 Wi-Fi。';try{l.c.close()}catch(e){}go()}},9000)};
-  if(padPeer&&!padPeer.destroyed)return go();padPeer=new Peer(peerOpt);room=makeRoom();padPeer.on('open',go);padPeer.on('error',e=>{if(e.type==='peer-unavailable'){$('padP').textContent='找不到代碼 '+c+'，請看大螢幕上的代碼重新輸入。';$('padJ').hidden=false}else if(!links.size)$('padP').textContent='連線不穩，重試中…'});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){keepOn();go()}})};
+const recv=(d,via,c)=>{if(!d||typeof d!=='object'||typeof d.id!=='string'||!/^[a-z0-9]{12}$/.test(d.id)||d.id===myId||d.t!==(padMode?'host':'pad')||!Number.isFinite(d.n))return;
+  let l=links.get(d.id);if(!l){if(links.size>=12)return;links.set(d.id,l={n:-1,p:{}})}if(c)l.c=c;l.t=now();if(via==='rtc')l.rt=l.t;if(d.n<=l.n)return;l.n=d.n;l.p=d;fire()};
+const direct=l=>l.c&&l.c.open&&now()-(l.rt||-9e9)<2500;
+const relayUp=()=>relays.some(q=>q.connected);
+const sendRelay=m=>{const s=JSON.stringify(m);relays.forEach(q=>{if(q.connected)try{q.publish(NET+code+(padMode?'/pad':'/host'),s,{qos:0})}catch(e){}})};
+let slowT=0;const tell=beat=>{if(!code||!myState.t)return;const m={...myState,id:myId,n:++seq},ls=[...links.values()];
+  if(rtc&&rtc.open)try{rtc.send(m)}catch(e){}ls.forEach(l=>{if(l.c&&l.c.open&&l.c!==rtc)try{l.c.send(m)}catch(e){}});
+  const need=padMode?!ls.some(direct):ls.some(l=>!direct(l));if((need||beat)&&now()-slowT>(padMode?60:200)){slowT=now();sendRelay(m)}else if(need&&!tell.w)tell.w=setTimeout(()=>{tell.w=0;tell()},padMode?62:205)};
+let tellT=0;const makeRoom=()=>({peers:peersNow,presence:async p=>{myState={...myState,...p};if(!padMode)return tell();if(now()-tellT>30){tellT=now();tell()}else if(!tell.q)tell.q=setTimeout(()=>{tell.q=0;tellT=now();tell()},32)}});
+const openRelays=onUp=>{relays.forEach(q=>q.end(true));relays=[];if(!window.mqtt)return;relays=RELAY.map(u=>{const q=mqtt.connect(u,{clientId:'shuai'+newCode()+newCode(),reconnectPeriod:2500,connectTimeout:9000,keepalive:25});
+  q.on('connect',()=>{q.subscribe(NET+code+(padMode?'/host':'/pad'),{qos:0});onUp()});q.on('message',(t,b)=>{if(b.length>3000)return;try{recv(JSON.parse(b.toString()),'relay')}catch(e){}});q.on('error',()=>{});return q})};
+const wire=c=>{c.on('open',()=>tell());c.on('data',d=>recv(d,'rtc',c));c.on('error',()=>{})};
+let hostP=null;const netHost=()=>hostP||(hostP=new Promise(ok=>{let done=false;const up=()=>{if(!done){done=true;room=makeRoom();ok(room)}};code=newCode();openRelays(up);
+  if(window.Peer){const p=new Peer(NET+code,peerOpt);p.on('open',up);p.on('connection',wire);p.on('error',()=>{});p.on('disconnected',()=>setTimeout(()=>{if(!p.destroyed&&p.disconnected)try{p.reconnect()}catch(e){}},2000))}
+  setTimeout(()=>{if(!done){done=true;hostP=null;relays.forEach(q=>q.end(true));relays=[];ok(null)}},15000)}));
+let padPeer=null,padT0=0;const dial=()=>{if(!padPeer||padPeer.destroyed||(rtc&&(rtc.open||now()-rtc.t0<20000)))return;if(padPeer.disconnected){try{padPeer.reconnect()}catch(e){}return}if(!padPeer.open)return;if(rtc)try{rtc.close()}catch(e){}rtc=padPeer.connect(NET+code,{reliable:true});if(rtc){rtc.t0=now();wire(rtc)}};
+const netPad=c=>{code=c;links.clear();if(rtc)try{rtc.close()}catch(e){}rtc=null;padT0=now();$('padJ').hidden=true;$('padP').textContent='連線中…';room=makeRoom();openRelays(()=>tell(true));
+  if(window.Peer&&!padPeer){padPeer=new Peer(peerOpt);padPeer.on('open',dial);padPeer.on('error',()=>{})}else dial();padSend()};
+setInterval(()=>{const n=now();let gone=false;links.forEach((l,k)=>{if(n-l.t>6000){links.delete(k);gone=true;if(!padMode&&l.c)try{l.c.close()}catch(e){}}});if(gone)fire();
+  if(padMode&&code){tell(true);dial();if(!links.size&&n-padT0>12000){const net=relayUp()||(padPeer&&padPeer.open);$('padP').textContent=net?'找不到大螢幕（代碼 '+code+'）。請確認大螢幕還開著遊戲，再重新掃描畫面上的 QR code。':'這支手機連不上配對伺服器。請換個網路，例如關掉 Wi-Fi 改用行動網路。';$('padJ').hidden=false}}
+  else if(hosting)tell(true)},700);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&padMode){keepOn();padT0=now();relays.forEach(q=>{if(!q.connected)q.reconnect()});dial()}});
 const keepOn=()=>{try{navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){}};
 const pub=()=>{if(!hosting||!room)return;room.presence({t:'host',code,ph:S.phase,p:seats.map((s,i)=>({id:s.pid,a:s.a,d:i===0,tk:!!phones[s.pid],off:!!(RD[i-1]&&RD[i-1].off>0)}))}).catch(()=>{})};
 const hostPeers=ps=>{const me=ps.find(p=>p.sameTab);if(!me)return;const had=Object.keys(phones);for(const k in phones)delete phones[k];let ch=false;
   for(const p of ps){const q=p.presence;if(!q||q.t!=='pad'||!Number.isInteger(q.pid)||q.pid<0||q.pid>4||phones[q.pid])continue;phones[q.pid]={x:clamp(+q.x||0,-1,1),h:q.h===true};const s=seats.find(z=>z.pid===q.pid);if(s&&s.dev!=='phone'){s.dev='phone';ch=true}}
   for(const k of had)if(!phones[k]){const s=seats.find(z=>z.pid===+k);if(s&&s.dev==='phone'){s.dev='cpu';ch=true}}
-  $('phN').textContent=`已連上 ${Object.keys(phones).length} 支手機`;if(ch){pub();if(S.phase==='menu'){const o=!$('phD').hidden;toMenu();$('phD').hidden=!o}}};
+  $('phN').textContent=`已連上 ${ps.length-1} 支手機，${Object.keys(phones).length} 支選好座位`;if(ch){pub();if(S.phase==='menu'){const o=!$('phD').hidden;toMenu();$('phD').hidden=!o}}};
 $('phone').onclick=async()=>{$('phD').hidden=false;if(!hosting){$('phT').textContent='連線中…';$('qr').innerHTML='';$('code').textContent=''}
-  const r=await netHost();if(!r){$('phT').textContent='連不上配對伺服器。請檢查網路後再按一次；有些公司或醫院的網路會擋，可以改用手機熱點、鍵盤或遊戲手把。';return}
+  const r=await netHost();if(!r){$('phT').textContent='連不上配對伺服器。請檢查網路後關掉再按一次，或讓電腦改連手機熱點。';return}
   $('code').textContent=code;if(PAGE_URL&&window.qrcode){const q=qrcode(0,'M');q.addData(PAGE_URL+'#pad-'+code);q.make();$('qr').innerHTML=q.createSvgTag(5,20)}
-  $('phT').textContent='用手機相機掃描，選座位就能玩，不用登入。手機和大螢幕連同一個 Wi-Fi 最穩。';hosting=true;pub();fire()};
+  $('phT').textContent='用手機相機掃描，選座位就能玩，不用登入。連同一個 Wi-Fi 反應最快，用行動網路也可以。';hosting=true;pub();fire()};
 const pad={host:null,pid:null,x:0,h:false};
 const padSend=()=>{if(room)room.presence({t:'pad',host:pad.host,pid:pad.pid,x:Math.round(pad.x*100)/100,h:pad.h}).catch(()=>{})};
 let padSig='';const padPeers=ps=>{const hs=ps.filter(p=>p.presence&&p.presence.t==='host'&&Array.isArray(p.presence.p)&&!p.sameTab),h=hs[0];
-  if(!h){pad.host=null;if(links.size===0&&padSig)$('padP').textContent='和大螢幕斷線了，重新連線中…';$('padS').innerHTML='';padSig='';return}
-  pad.host=h.peer;const L=h.presence.p.slice(0,5).filter(s=>s&&ANIMALS[s.a]&&Number.isInteger(s.id)),mine=L.find(s=>s.id===pad.pid);
+  if(!h){pad.host=null;if(links.size===0&&padSig&&(padT0=now()))$('padP').textContent='和大螢幕斷線了，重新連線中…';$('padS').innerHTML='';padSig='';return}
+  pad.host=h.peer;$('padJ').hidden=true;const L=h.presence.p.slice(0,5).filter(s=>s&&ANIMALS[s.a]&&Number.isInteger(s.id)),mine=L.find(s=>s.id===pad.pid);
   $('padT').textContent=mine?(mine.d?'你是船長':ANIMALS[mine.a].n+(mine.off?'落水了！':'')):'選一個座位';$('padP').textContent=mine?(mine.d?'左右滑轉彎，按住衝刺':'左右滑閃躲，按住抓緊'):'已連上大螢幕';$('padH').textContent=mine&&mine.d?'按住衝刺':'按住抓緊';
   if(mine&&mine.off&&!pad.was&&navigator.vibrate)try{navigator.vibrate(200)}catch(e){}pad.was=!!(mine&&mine.off);
   const sig=JSON.stringify([L.map(s=>[s.id,s.a,s.d,s.tk]),pad.pid]);if(sig!==padSig){padSig=sig;$('padS').innerHTML=L.map(s=>`<button data-i="${s.id}" aria-pressed="${s.id===pad.pid}"${s.tk&&s.id!==pad.pid?' disabled':''}>${face(s.a)}${s.tk&&s.id!==pad.pid?'有人了':s.d?'船長':'泳圈'}</button>`).join('')}};
 pick('padS',i=>{pad.pid=i;padSend();if(room)padPeers(room.peers())});
-const bePad=()=>{padMode=true;hosting=false;$('pad').hidden=false;$('menu').hidden=true;document.querySelectorAll('.dlg').forEach(d=>d.hidden=true);keepOn();const c=(location.hash.match(/^#pad-([a-z]{6})$/)||[])[1];padSend();if(c)netPad(c);else{$('padJ').hidden=false;$('padP').textContent='輸入大螢幕上的 6 個英文字母代碼'}};
+const bePad=()=>{padMode=true;hosting=false;$('pad').hidden=false;$('menu').hidden=true;document.querySelectorAll('.dlg').forEach(d=>d.hidden=true);keepOn();code='';relays.forEach(q=>q.end(true));relays=[];const c=(location.hash.match(/^#pad-([a-z]{6})$/)||[])[1];padSend();if(c)netPad(c);else{$('padJ').hidden=false;$('padP').textContent='輸入大螢幕上的 6 個英文字母代碼'}};
 $('padJ').addEventListener('submit',e=>{e.preventDefault();const c=$('padCode').value.trim().toLowerCase();if(/^[a-z]{6}$/.test(c))netPad(c);else $('padP').textContent='代碼是 6 個英文字母，請再看一次大螢幕'});
 $('bePad').onclick=bePad;
 {const z=$('padZ');let id=null,x0=0;const set=x=>{pad.x=x;$('knob').style.transform=`translateX(${x*Math.min(150,z.clientWidth/2-48)}px)`;padSend()};
