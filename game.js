@@ -75,7 +75,7 @@ const makeAnimal=k=>{const A=ANIMALS[k],g=new T.Group(),limb=A.limb||A.c,dk='#20
    case'flop':put(h,CONE,'#f5839c',s*.42,.45,.1,.2,.34,.1,.5,0,-s*.9);break;
    case'frog':put(h,SPH,E,s*.32,.46,.14,.23);break;
    case'tuft':if(s>0){put(h,CONE,E,0,.62,-.05,.1,.36,.1,-.4);put(h,CONE,E,.1,.6,-.02,.08,.28,.08,-.2,0,-.5)}break}};
-  ear(-1);ear(1);
+  ear(-1);ear(1);const n0=h.children.length,muz=A.b!==A.c&&A.snout!=='cat';
   const ey=A.ear==='frog'?.48:.1,ez=A.ear==='frog'?.33:.47;
   for(const s of[-1,1]){if(A.patch)put(h,SPH,'#2b2b33',s*.24,.08,.43,.17,.2,.1,0,0,s*.4);
    if(A.ear==='frog'||A.patch||k===2)put(h,SPH,'#ffffff',s*(A.ear==='frog'?.32:.23),ey,ez-.01,.13,.14,.07);
@@ -89,13 +89,19 @@ const makeAnimal=k=>{const A=ANIMALS[k],g=new T.Group(),limb=A.limb||A.c,dk='#20
    case'bill':put(h,SPH,'#ff9424',0,-.1,.6,.26,.075,.22);break;
    case'pig':put(h,CYL,'#f5839c',0,-.08,.56,.19,.14,.15,Math.PI/2);put(h,SPH,'#b84a66',-.07,-.08,.64,.035);put(h,SPH,'#b84a66',.07,-.08,.64,.035);break;
    case'wide':put(h,SPH,'#2f7a22',0,-.16,.51,.24,.025,.06);break}
+  const feat=h.children.slice(n0).filter(m=>m.position.y<.35);if(muz)feat.push(h.children[1]);
   if(A.tail==='puff')put(g,SPH,A.c,0,.3,-.5,.2);if(A.tail==='stub')put(g,CONE,A.c,0,.35,-.5,.18,.36,.12,-1.9);
   if(A.tail==='fox'){put(g,SPH,A.c,0,.55,-.75,.2,.24,.48,.5);put(g,SPH,A.b,0,.78,-1.12,.13,.14,.2,.5)}
   if(A.tail==='long'){put(g,CYL,A.c,0,.5,-.68,.07,.7,.07,-.9);put(g,SPH,A.c,0,.74,-.96,.09)}
   if(A.tail==='curl'){const m=new T.Mesh(new T.TorusGeometry(.15,.07,8,14,5),mat(A.c));m.position.set(0,.6,-.55);m.rotation.y=Math.PI/2;g.add(m)}
   const arms=[-1,1].map(s=>{const p=pivot(g,s*.46,.88,.05);put(p,CAPS,limb,0,-.34,0,.15,.42,.15);put(p,SPH,limb,0,-.72,0,.17);return p});
   const legs=[-1,1].map(s=>{const p=pivot(g,s*.27,.22,-.05);put(p,CAPS,limb,0,-.3,0,.18,.38,.18);put(p,SPH,A.snout==='beak'||A.snout==='bill'?'#ff9424':limb,0,-.62,.08,.19,.13,.26);return p});
-  g.userData={h,arms,legs};g.scale.setScalar(1.25);return g};
+  g.userData={h,arms,legs,feat};g.scale.setScalar(1.25);return g};
+/* 照片臉：只放在記憶體，關掉網頁就消失 */
+const FACES={}; // pid → {v 版本, img, mat, from 手機 id}
+const FACEG=(()=>{const g=new T.BufferGeometry(),V=[],W=[],I=[],Q=10,N=32;for(let i=0;i<=Q;i++)for(let j=0;j<=N;j++){const q=i/Q,a=j/N*TAU,x=Math.cos(a)*q*.5,y=Math.sin(a)*q*.47;V.push(x,y-.02,Math.sqrt(1-(x/.62)**2-(y/.56)**2)*.56+.035);W.push(.5+Math.cos(a)*q*.5,.5+Math.sin(a)*q*.5)}
+  for(let i=0;i<Q;i++)for(let j=0;j<N;j++){const a=i*(N+1)+j,b=a+N+1;I.push(a,b,a+1,a+1,b,b+1)}g.setAttribute('position',new T.Float32BufferAttribute(V,3));g.setAttribute('uv',new T.Float32BufferAttribute(W,2));g.setIndex(I);g.computeVertexNormals();return g})();
+const wearFace=(g,pid)=>{const u=g.userData,F=FACES[pid];if(u.fm){u.h.remove(u.fm);u.fm=null}const on=!!(F&&F.mat);u.feat.forEach(m=>m.visible=!on);if(on){u.fm=new T.Mesh(FACEG,F.mat);u.h.add(u.fm)}return g};
 const pose=(g,mode,t,k=0)=>{const{h,arms,legs}=g.userData,w=Math.sin(t*13);
   if(mode==='hold'){arms.forEach((p,i)=>p.rotation.set(-1.15-k*.3,0,(i?1:-1)*.12));legs.forEach((p,i)=>p.rotation.set(1.15+Math.sin(t*9+i*2)*.14*(1+k),0,(i?1:-1)*.2));h.rotation.set(-.12+k*.25,0,Math.sin(t*3)*.06*(1+k*3))}
   else if(mode==='fly'){arms.forEach((p,i)=>p.rotation.set(Math.sin(t*17+i*2)*1.4,0,(i?1:-1)*(1.7+w*.5)));legs.forEach((p,i)=>p.rotation.set(Math.sin(t*15+i*3)*1.2,0,(i?1:-1)*.6));h.rotation.set(w*.3,0,Math.cos(t*11)*.35)}
@@ -213,12 +219,12 @@ const addItem=(k,near)=>{let x,z,n=0;do{const a=R()*TAU,q=near?35+R()*50:20+Math
 const S={phase:'menu',t:0,left:0,clock:0,dunks:0,water:'',wt:0,itemT:0,paused:false,shake:0,cd:0};
 const B={x:0,z:0,y:0,vy:0,a:0,v:0,st:0,boost:1,vx:0,vz:0,ai:{s:1,t:1,b:0}};
 let RD=[];const LEN=[13.5,17.5,21.5,16],SPD=22;
-const clearActors=()=>{RD.forEach(r=>{scene.remove(r.tube,r.body);if(r.tag)scene.remove(r.tag)});RD=[];if(B.body)boat.remove(B.body);items.forEach(i=>scene.remove(i.g));items=[]};
+const clearActors=()=>{RD.forEach(r=>{scene.remove(r.tube,r.body);if(r.tag)scene.remove(r.tag)});RD=[];if(B.body)boat.remove(B.body);if(B.tag)scene.remove(B.tag);B.tag=null;items.forEach(i=>scene.remove(i.g));items=[]};
 const PC=['#ffd52e','#ff6a1f','#25b8a8','#ff4f9a','#5a7dff'];
-const tagOf=(s,i)=>{const sp=new T.Sprite(new T.SpriteMaterial({depthTest:false,map:canvasTex(128,96,x=>{x.fillStyle='#07364a';x.beginPath();x.moveTo(20,8);x.lineTo(108,8);x.lineTo(108,60);x.lineTo(78,60);x.lineTo(64,84);x.lineTo(50,60);x.lineTo(20,60);x.fill();x.fillStyle=PC[s.pid];x.font='42px sans-serif';x.textAlign='center';x.fillText(s.dev==='key1'?'我':(s.pid+1)+'P',64,49)})}));sp.scale.set(2.2,1.65,1);sp.renderOrder=9;scene.add(sp);return sp};
-const spawn=()=>{clearActors();const d=seats[0];B.body=makeAnimal(d.a);B.body.position.set(0,1.25,-.35);B.body.scale.setScalar(1.05);boat.add(B.body);
+const tagOf=(s,i)=>{const sp=new T.Sprite(new T.SpriteMaterial({depthTest:false,map:canvasTex(128,96,x=>{const F=FACES[s.pid];if(F&&F.img){x.fillStyle=PC[s.pid];x.beginPath();x.arc(64,42,42,0,7);x.fill();x.beginPath();x.moveTo(48,78);x.lineTo(80,78);x.lineTo(64,96);x.fill();x.save();x.beginPath();x.arc(64,42,36,0,7);x.clip();x.drawImage(F.img,28,6,72,72);x.restore();return}x.fillStyle='#07364a';x.beginPath();x.moveTo(20,8);x.lineTo(108,8);x.lineTo(108,60);x.lineTo(78,60);x.lineTo(64,84);x.lineTo(50,60);x.lineTo(20,60);x.fill();x.fillStyle=PC[s.pid];x.font='42px sans-serif';x.textAlign='center';x.fillText(s.dev==='key1'?'我':(s.pid+1)+'P',64,49)})}));{const k=FACES[s.pid]&&FACES[s.pid].img?1.6:1;sp.scale.set(2.2*k,1.65*k,1)}sp.renderOrder=9;scene.add(sp);return sp};
+const spawn=()=>{clearActors();const d=seats[0];B.body=makeAnimal(d.a);B.body.position.set(0,1.25,-.35);B.body.scale.setScalar(1.05);boat.add(B.body);wearFace(B.body,d.pid);B.tag=FACES[d.pid]?tagOf(d):null;
   Object.assign(B,{x:0,z:0,y:0,vy:0,a:0,v:0,st:0,boost:1,vx:0,vz:0,ai:{s:1,t:1.5,b:0}});hist.length=0;
-  seats.slice(1).forEach((s,i)=>{const r={s,i,x:[-5,-1.8,1.8,5][i],z:-LEN[i],y:0,vx:0,vz:0,vy:0,g:1,st:1,tired:false,F:0,score:0,dunks:0,off:0,safe:2,glue:0,face:0,hold:false,side:0,ai:{x:0,t:0,h:0},b:{},tube:makeTube(s.u),body:makeAnimal(s.a),tag:s.dev==='cpu'?null:tagOf(s,i)};scene.add(r.tube,r.body);RD.push(r)});
+  seats.slice(1).forEach((s,i)=>{const r={s,i,x:[-5,-1.8,1.8,5][i],z:-LEN[i],y:0,vx:0,vz:0,vy:0,g:1,st:1,tired:false,F:0,score:0,dunks:0,off:0,safe:2,glue:0,face:0,hold:false,side:0,ai:{x:0,t:0,h:0},b:{},tube:makeTube(s.u),body:wearFace(makeAnimal(s.a),s.pid),tag:s.dev==='cpu'&&!FACES[s.pid]?null:tagOf(s)};scene.add(r.tube,r.body);RD.push(r)});
   U.lava.value=U.ice.value=0;S.water='';S.wt=0};
 
 /* ---------- 輸入 ---------- */
@@ -302,11 +308,11 @@ const step=dt=>{S.t+=dt;U.t.value+=dt;const play=S.phase==='play',D=DIFFS[O.diff
 const CP=new T.Vector3(0,14,-40),CT=new T.Vector3();
 const quietFar=()=>innerWidth<innerHeight?1.28:1;
 const draw=dt=>{const t=S.t;water.position.set(Math.round(cam.position.x/3.4667)*3.4667,0,Math.round(cam.position.z/3.4667)*3.4667);if(sky)sky.position.set(cam.position.x,0,cam.position.z);
-  boat.position.set(B.x,B.y-.15,B.z);boat.rotation.set(clamp(-B.vy*.03,-.4,.4)-clamp(B.v*.005,0,.16),B.a,B.st*.24,'YXZ');if(B.body)pose(B.body,'drive',t,B.st);
+  boat.position.set(B.x,B.y-.15,B.z);boat.rotation.set(clamp(-B.vy*.03,-.4,.4)-clamp(B.v*.005,0,.16),B.a,B.st*.24,'YXZ');if(B.body)pose(B.body,'drive',t,B.st);if(B.tag){B.tag.visible=S.phase!=='menu';B.tag.position.set(B.x,B.y+5.6,B.z)}
   RD.forEach((r,i)=>{const off=r.off>0,k=clamp(r.F/THR-.6,0,1),menu=S.phase==='menu';r.tube.position.set(r.x,r.y,r.z);r.tube.rotation.set(clamp(-r.vy*.035,-.5,.5),r.face,(r.lean||0)*.22+Math.sin(t*5+i)*.03,'YXZ');
     if(off){const b=r.b;r.body.position.set(b.x,b.y,b.z);r.body.rotation.set(b.rx,b.ry,b.rz,'YXZ');pose(r.body,b.wet&&!b.back?'float':'fly',t)}
     else{r.body.position.set(r.x,r.y+.42,r.z);r.body.rotation.set(menu?0:.28+k*.22,r.face,(r.lean||0)*.35+(k>.4?Math.sin(t*26)*.07*k:0),'YXZ');pose(r.body,menu?'wave':'hold',t+i,menu?i:k)}
-    if(r.tag){r.tag.visible=!menu;r.tag.position.set(r.body.position.x,r.body.position.y+4.1,r.body.position.z)}
+    if(r.tag){r.tag.visible=!menu;r.tag.position.set(r.body.position.x,r.body.position.y+(FACES[r.s.pid]?4.5:4.1),r.body.position.z)}
     shads[i].position.set(r.x,hAt(r.x,r.z)+.12,r.z);
     const a=v1.set(B.x-Math.sin(B.a)*3.2,B.y+1.5,B.z-Math.cos(B.a)*3.2),b=v2.set(r.x+Math.sin(r.face)*1.7,r.y+.5,r.z+Math.cos(r.face)*1.7),m=ropes[i],l=a.distanceTo(b);m.position.copy(a).add(b).multiplyScalar(.5);m.scale.set(.06,l,.06);m.quaternion.setFromUnitVectors(up,a.sub(b).normalize());m.visible=!menu});
   for(let i=0;i<NW;i++){const h=hist[i];for(let s=0;s<2;s++)for(let e=0;e<2;e++){const n=i*4+s*2+e;if(!h){const q=hist[hist.length-1]||{x:0,z:0};wp[n*3]=q.x;wp[n*3+1]=-3;wp[n*3+2]=q.z;wc[n*4+3]=0;continue}
@@ -323,10 +329,15 @@ const draw=dt=>{const t=S.t;water.position.set(Math.round(cam.position.x/3.4667)
 const resize=()=>{const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?66:56;cam.updateProjectionMatrix()};addEventListener('resize',resize);
 
 /* ---------- 介面 ---------- */
-const face=a=>`<img alt="" src="${FACE[a]}">`;
+const PORT={},portrait=s=>{const F=FACES[s.pid];if(!F||!F.mat)return FACE[s.a];const k=s.pid+'-'+s.a+'-'+F.v;if(!PORT[k]){const g=wearFace(makeAnimal(s.a),s.pid);pose(g,'wave',0);ren.setPixelRatio(1);ren.setSize(128,128,false);PORT[k]=shot(g,1.85,5.2,.2);ren.setPixelRatio(Math.min(devicePixelRatio||1,1.75));resize()}return PORT[k]};
+const face=(a,s)=>`<img alt="" src="${s?portrait(s):FACE[a]}">`;
+const refreshFaces=()=>{RD.forEach((r,i)=>{wearFace(r.body,r.s.pid);if(r.tag)scene.remove(r.tag);r.tag=r.s.dev==='cpu'&&!FACES[r.s.pid]?null:tagOf(r.s);const m=document.querySelector('#card'+i+' img');if(m)m.src=portrait(r.s)});
+  const d=seats[0];if(B.body)wearFace(B.body,d.pid);if(B.tag)scene.remove(B.tag);B.tag=FACES[d.pid]?tagOf(d):null;if(S.phase==='menu')menuUI();pub()};
+const setFace=(pid,url,v,from)=>{const o=FACES[pid];if(o&&o.mat){o.mat.map.dispose();o.mat.dispose()}for(const k in PORT)if(k.startsWith(pid+'-'))delete PORT[k];delete FACES[pid];if(!url)return refreshFaces();
+  const F=FACES[pid]={v,from},im=new Image();im.onload=()=>{if(FACES[pid]!==F)return;F.img=im;const t=canvasTex(256,256,(x,w)=>{x.drawImage(im,0,0,w,w);x.strokeStyle='#ffffff';x.lineWidth=16;x.beginPath();x.arc(w/2,w/2,w/2-6,0,7);x.stroke()});F.mat=new T.MeshBasicMaterial({map:t});refreshFaces()};im.onerror=()=>{if(FACES[pid]===F)delete FACES[pid]};im.src=url};
 const keep=()=>{save('seats',seats);save('opt',O)};
 const menuUI=()=>{const me=seats.findIndex(s=>s.dev==='key1');$('roleD').setAttribute('aria-pressed',me===0);$('roleR').setAttribute('aria-pressed',me>0);
-  $('seats').innerHTML=seats.map((s,i)=>`<button class="seat${i?'':' drv'}${human(s.dev)?' hu':''}" id="seat${i}" data-i="${i}" aria-label="${i?'泳圈':'船長'}，${ANIMALS[s.a].n}，${devName(s.dev)}，點一下更換">${face(s.a)}${i?ANIMALS[s.a].n:'船長'}<small>${devName(s.dev)}</small></button>`).join('');
+  $('seats').innerHTML=seats.map((s,i)=>`<button class="seat${i?'':' drv'}${human(s.dev)?' hu':''}" id="seat${i}" data-i="${i}" aria-label="${i?'泳圈':'船長'}，${ANIMALS[s.a].n}，${devName(s.dev)}，點一下更換">${face(s.a,s)}${i?ANIMALS[s.a].n:'船長'}<small>${devName(s.dev)}</small></button>`).join('');
   $('maps').innerHTML=MAPS.map((m,i)=>`<button id="map${i}" data-i="${i}" aria-pressed="${i===O.map}">${m.n}</button>`).join('');
   $('durs').innerHTML=DURS.map((m,i)=>`<button id="dur${i}" data-i="${i}" aria-pressed="${i===O.dur}">${m[1]}</button>`).join('');
   $('diffs').innerHTML=DIFFS.map((m,i)=>`<button id="diff${i}" data-i="${i}" aria-pressed="${i===O.diff}">${m[0]}</button>`).join('');
@@ -347,13 +358,13 @@ $('how').onclick=()=>$('howD').hidden=false;document.querySelectorAll('[data-clo
 const target=()=>Math.round(DURS[O.dur][0]/60*[3,6,9][O.diff]*(O.sticky?.35:1));
 const start=()=>{audio();document.querySelectorAll('.dlg').forEach(d=>d.hidden=true);$('menu').hidden=true;$('hud').hidden=false;spawn();Object.assign(S,{phase:'count',cd:3.4,last:4,left:DURS[O.dur][0],dunks:0,itemT:0,paused:false,goal:target()});CP.set(0,16,-46);
   const me=seats.find(s=>s.dev==='key1'),drv=seats[0]===me;$('act').hidden=!me;$('act').textContent=drv?'衝刺':'抓緊';$('tip').hidden=!me;$('tip').textContent=drv?'左右拖曳或方向鍵轉彎，急轉彎最會甩人':'左右拖曳或方向鍵閃躲，繩子繃緊時按住抓緊';S.tipT=7;
-  $('cards').innerHTML=RD.map((r,i)=>`<div class="card${human(r.s.dev)?' hu':''}" id="card${i}">${face(r.s.a)}<span>${ANIMALS[r.s.a].n}<b id="sc${i}">0</b></span><div class="g"><i id="g${i}"></i><u id="u${i}"></u></div></div>`).join('');hud(1)};
+  $('cards').innerHTML=RD.map((r,i)=>`<div class="card${human(r.s.dev)?' hu':''}" id="card${i}">${face(r.s.a,r.s)}<span>${ANIMALS[r.s.a].n}<b id="sc${i}">0</b></span><div class="g"><i id="g${i}"></i><u id="u${i}"></u></div></div>`).join('');hud(1)};
 let hT=0;const hud=dt=>{hT-=dt;if(hT>0)return;hT=.08;const s=Math.ceil(S.left);$('time').textContent=(s/60|0)+':'+String(s%60).padStart(2,'0');$('dunk').textContent=S.dunks+' / '+S.goal;
   RD.forEach((r,i)=>{$('sc'+i).textContent=Math.floor(r.score);const g=$('g'+i);g.style.transform=`scaleX(${r.g})`;g.style.background=r.glue>0?'#25d0ff':r.g>.5?'#18a558':r.g>.25?'#ffb300':'#e8352b';$('u'+i).style.transform=`scaleX(${r.st})`;$('card'+i).classList.toggle('off',r.off>0)});
   $('water').hidden=!S.water;if(S.water)$('water').textContent=(S.water==='lava'?'岩漿 ':'結冰 ')+Math.ceil(S.wt);
   if(seats[0].dev==='key1')$('act').style.background=`conic-gradient(var(--vest) ${B.boost*360}deg,#ffc9a8 0)`;else $('act').style.background=''};
 const finish=()=>{S.phase='end';if(engG)engG.gain.value=0;sfx.end();const cap=S.dunks>=S.goal,d=seats[0];$('endT').textContent=cap?'船長獲勝！':'泳圈隊撐住了！';$('endP').textContent=`全場落水 ${S.dunks} 次，船長的目標是 ${S.goal} 次。`;
-  $('rank').innerHTML=[...RD].sort((a,b)=>b.score-a.score).map(r=>`<li>${face(r.s.a)}<span>${ANIMALS[r.s.a].n}<small>${devName(r.s.dev)}，落水 ${r.dunks} 次</small></span><b>${Math.floor(r.score)} 分</b></li>`).join('');$('endD').hidden=false;pub()};
+  $('rank').innerHTML=[...RD].sort((a,b)=>b.score-a.score).map(r=>`<li>${face(r.s.a,r.s)}<span>${ANIMALS[r.s.a].n}<small>${devName(r.s.dev)}，落水 ${r.dunks} 次</small></span><b>${Math.floor(r.score)} 分</b></li>`).join('');$('endD').hidden=false;pub()};
 $('play').onclick=start;$('again').onclick=start;$('restart').onclick=start;$('home').onclick=$('home2').onclick=toMenu;
 $('swap').onclick=()=>{const hu=seats.filter(s=>human(s.dev)).length;if(hu<2){const i=seats.findIndex(s=>human(s.dev)),j=i>0?0:1;if(i>=0){const q=seats[i];seats[i]=seats[j];seats[j]=q}}else{let j=seats.findIndex((s,i)=>i&&human(s.dev));const q=seats[0];seats[0]=seats[j];seats.splice(j,1);seats.push(q)}keep();start()};
 const pause=on=>{if(S.phase!=='play'&&S.phase!=='count')return;S.paused=on;$('paD').hidden=!on;if(on&&engG)engG.gain.value=0};
@@ -366,6 +377,25 @@ cv.addEventListener('pointermove',e=>{if(e.pointerId!==touch.id)return;const d=e
 for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(e.pointerId===touch.id){touch.id=null;touch.x=0}});
 const holdBtn=(b,f)=>{b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(q){}b.classList.add('on');f(true)});for(const n of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,()=>{b.classList.remove('on');f(false)});b.addEventListener('contextmenu',e=>e.preventDefault())};
 holdBtn($('act'),v=>touch.act=v);
+
+/* ---------- 自拍 ---------- */
+const cam2={st:null,photo:null,x:0,y:0,z:1.3,cb:null},vid=$('fV'),fc=$('fC'),fx=fc.getContext('2d');
+const camOff=()=>{if(cam2.st)cam2.st.getTracks().forEach(t=>t.stop());cam2.st=null;vid.srcObject=null};
+const faceUI=()=>{const p=!!cam2.photo;$('fShot').hidden=p||!cam2.st;$('fOK').hidden=$('fZL').hidden=!p;$('fAgain').hidden=!p};
+const paintFace=(x,w)=>{x.fillStyle='#9fd3de';x.fillRect(0,0,w,w);const p=cam2.photo,k=w/320;if(p){const s=Math.max(320/p.width,320/p.height)*cam2.z,a=p.width*s,b=p.height*s;cam2.x=clamp(cam2.x,-(a-320)/2,(a-320)/2);cam2.y=clamp(cam2.y,-(b-320)/2,(b-320)/2);x.drawImage(p,(160-a/2+cam2.x)*k,(160-b/2+cam2.y)*k,a*k,b*k)}
+  else if(cam2.st&&vid.videoWidth){const s=Math.max(320/vid.videoWidth,320/vid.videoHeight)*1.3,a=vid.videoWidth*s,b=vid.videoHeight*s;x.save();x.translate(w,0);x.scale(-1,1);x.drawImage(vid,(160-a/2)*k,(160-b/2)*k,a*k,b*k);x.restore()}};
+const faceLoop=()=>{if($('faceD').hidden){camOff();cam2.on=false;return}paintFace(fx,320);requestAnimationFrame(faceLoop)};
+const camOn=async()=>{cam2.photo=null;camOff();faceUI();$('fM').textContent='打開相機中…';try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960}},audio:false});if($('faceD').hidden||cam2.photo){st.getTracks().forEach(t=>t.stop());return}cam2.st=st;vid.srcObject=st;await vid.play();$('fM').textContent='把臉放進圓圈，按拍照'}
+  catch(e){camOff();if(!cam2.photo)$('fM').textContent='這裡打不開相機，請按「選照片或拍照」。'}faceUI()};
+const openFace=(title,has,cb)=>{cam2.cb=cb;$('fT').textContent=title;$('fDel').hidden=!has;$('faceD').hidden=false;if(!cam2.on){cam2.on=true;requestAnimationFrame(faceLoop)}camOn()};
+const usePhoto=(src,w,h,flip)=>{const c=document.createElement('canvas'),k=Math.min(1,1000/Math.max(w,h));c.width=Math.max(1,w*k);c.height=Math.max(1,h*k);const x=c.getContext('2d');if(flip){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(src,0,0,c.width,c.height);camOff();Object.assign(cam2,{photo:c,x:0,y:0,z:1.3});$('fZ').value=1.3;$('fM').textContent='拖曳照片、調整大小，讓臉填滿圓圈';faceUI()};
+$('fShot').onclick=()=>{if(vid.videoWidth)usePhoto(vid,vid.videoWidth,vid.videoHeight,true)};$('fAgain').onclick=camOn;$('fNo').onclick=()=>$('faceD').hidden=true;
+$('fDel').onclick=()=>{$('faceD').hidden=true;cam2.cb('')};$('fZ').oninput=e=>cam2.z=+e.target.value;
+$('fOK').onclick=()=>{const c=document.createElement('canvas');c.width=c.height=160;paintFace(c.getContext('2d'),160);$('faceD').hidden=true;cam2.cb(c.toDataURL('image/jpeg',.82))};
+$('fF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{usePhoto(i,i.naturalWidth,i.naturalHeight);URL.revokeObjectURL(u)};i.onerror=()=>{$('fM').textContent='這張照片打不開，請換一張';URL.revokeObjectURL(u)};i.src=u};
+{let id=null,px,py;fc.addEventListener('pointerdown',e=>{id=e.pointerId;px=e.clientX;py=e.clientY;try{fc.setPointerCapture(id)}catch(q){}});fc.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const k=320/fc.clientWidth;cam2.x+=(e.clientX-px)*k;cam2.y+=(e.clientY-py)*k;px=e.clientX;py=e.clientY});for(const n of['pointerup','pointercancel'])fc.addEventListener(n,()=>id=null)}
+const seatFace=i=>{const s=seats[i];openFace(ANIMALS[s.a].n+(i?'':'船長')+'的臉',!!FACES[s.pid],u=>setFace(s.pid,u,1+Math.floor(R()*1e9)))};
+$('selfie').onclick=()=>seatFace(Math.max(0,seats.findIndex(s=>s.dev==='key1')));$('edF').onclick=()=>seatFace(ed);
 
 /* ---------- 手機把手：即時連線 ---------- */
 let room=null,hosting=false,padMode=false,code='',pubT=0;
@@ -389,44 +419,55 @@ let slowT=0;const tell=beat=>{if(!code||!myState.t)return;const m={...myState,id
   const need=padMode?!ls.some(direct):ls.some(l=>!direct(l));if((need||beat)&&now()-slowT>(padMode?60:200)){slowT=now();sendRelay(m)}else if(need&&!tell.w)tell.w=setTimeout(()=>{tell.w=0;tell()},padMode?62:205)};
 let tellT=0;const makeRoom=()=>({peers:peersNow,presence:async p=>{myState={...myState,...p};if(!padMode)return tell();if(now()-tellT>30){tellT=now();tell()}else if(!tell.q)tell.q=setTimeout(()=>{tell.q=0;tellT=now();tell()},32)}});
 const openRelays=onUp=>{relays.forEach(q=>q.end(true));relays=[];if(!window.mqtt)return;relays=RELAY.map(u=>{const q=mqtt.connect(u,{clientId:'shuai'+newCode()+newCode(),reconnectPeriod:2500,connectTimeout:9000,keepalive:25});
-  q.on('connect',()=>{q.subscribe(NET+code+(padMode?'/host':'/pad'),{qos:0});onUp()});q.on('message',(t,b)=>{if(b.length>3000)return;try{recv(JSON.parse(b.toString()),'relay')}catch(e){}});q.on('error',()=>{});return q})};
-const wire=c=>{c.on('open',()=>tell());c.on('data',d=>recv(d,'rtc',c));c.on('error',()=>{})};
-let hostP=null;const netHost=()=>hostP||(hostP=new Promise(ok=>{let done=false;const up=()=>{if(!done){done=true;room=makeRoom();ok(room)}};code=newCode();openRelays(up);
+  q.on('connect',()=>{q.subscribe(padMode?NET+code+'/host':[NET+code+'/pad',NET+code+'/face'],{qos:0});onUp()});q.on('message',(t,b)=>{if(t.endsWith('/face')){if(!padMode&&keyP&&b.length<120000)openSealed(b.toString());return}if(b.length>3000)return;try{recv(JSON.parse(b.toString()),'relay')}catch(e){}});q.on('error',()=>{});return q})};
+/* 自拍照：直連時走 WebRTC（本身有加密）；走中繼時用 QR code 裡的密鑰做 AES-GCM，密鑰不會送到伺服器 */
+let secret='',keyP=null;const setSecret=k=>{secret=k||'';keyP=secret&&window.crypto?.subtle?crypto.subtle.digest('SHA-256',new TextEncoder().encode('tube:'+secret)).then(b=>crypto.subtle.importKey('raw',b,'AES-GCM',false,['encrypt','decrypt'])):null};
+const b64=u=>{let q='';for(const v of u)q+=String.fromCharCode(v);return btoa(q)},un64=q=>Uint8Array.from(atob(q),c=>c.charCodeAt(0));
+const gotFace=(id,d)=>{if(padMode||!hosting||!d||!Number.isInteger(d.v)||d.v<0||typeof d.img!=='string'||d.img.length>60000||(d.img&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.img)))return;const pid=Object.keys(phones).find(k=>phones[k].id===id);if(pid===undefined||(FACES[pid]?FACES[pid].v:0)===d.v)return;setFace(+pid,d.img,d.v,id)};
+const sendFace=async()=>{const m={v:pad.fv,img:pad.face};if(rtc&&rtc.open){try{rtc.send({t:'face',id:myId,...m})}catch(e){}return true}if(!keyP||!relayUp())return false;
+  try{const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyP,new TextEncoder().encode(JSON.stringify({id:myId,...m})))),s=JSON.stringify({iv:b64(iv),ct:b64(ct)});relays.forEach(q=>{if(q.connected)q.publish(NET+code+'/face',s,{qos:0})});return true}catch(e){return false}};
+const openSealed=async s=>{try{const q=JSON.parse(s),d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(q.iv)},await keyP,un64(q.ct))));gotFace(d.id,d)}catch(e){}};
+const wire=c=>{c.on('open',()=>tell());c.on('data',d=>{if(d&&d.t==='face')gotFace(d.id,d);else recv(d,'rtc',c)});c.on('error',()=>{})};
+let hostP=null;const netHost=()=>hostP||(hostP=new Promise(ok=>{let done=false;const up=()=>{if(!done){done=true;room=makeRoom();ok(room)}};code=newCode();setSecret([...crypto.getRandomValues(new Uint8Array(16))].map(v=>'abcdefghijklmnopqrstuvwxyz234567'[v&31]).join(''));openRelays(up);
   if(window.Peer){const p=new Peer(NET+code,peerOpt);p.on('open',up);p.on('connection',wire);p.on('error',()=>{});p.on('disconnected',()=>setTimeout(()=>{if(!p.destroyed&&p.disconnected)try{p.reconnect()}catch(e){}},2000))}
   setTimeout(()=>{if(!done){done=true;hostP=null;relays.forEach(q=>q.end(true));relays=[];ok(null)}},15000)}));
 let padPeer=null,padT0=0;const dial=()=>{if(!padPeer||padPeer.destroyed||(rtc&&(rtc.open||now()-rtc.t0<20000)))return;if(padPeer.disconnected){try{padPeer.reconnect()}catch(e){}return}if(!padPeer.open)return;if(rtc)try{rtc.close()}catch(e){}rtc=padPeer.connect(NET+code,{reliable:true});if(rtc){rtc.t0=now();wire(rtc)}};
 const netPad=c=>{code=c;links.clear();if(rtc)try{rtc.close()}catch(e){}rtc=null;padT0=now();$('padJ').hidden=true;$('padP').textContent='連線中…';room=makeRoom();openRelays(()=>tell(true));
   if(window.Peer&&!padPeer){padPeer=new Peer(peerOpt);padPeer.on('open',dial);padPeer.on('error',()=>{})}else dial();padSend()};
-setInterval(()=>{const n=now();let gone=false;links.forEach((l,k)=>{if(n-l.t>6000){links.delete(k);gone=true;if(!padMode&&l.c)try{l.c.close()}catch(e){}}});if(gone)fire();
-  if(padMode&&code){tell(true);dial();if(!links.size&&n-padT0>12000){const net=relayUp()||(padPeer&&padPeer.open);$('padP').textContent=net?'找不到大螢幕（代碼 '+code+'）。請確認大螢幕還開著遊戲，再重新掃描畫面上的 QR code。':'這支手機連不上配對伺服器。請換個網路，例如關掉 Wi-Fi 改用行動網路。';$('padJ').hidden=false}}
+let beatT=now();setInterval(()=>{const n=now();let gone=false;if(n-beatT>2500)links.forEach(l=>l.t=n);beatT=n; // 自己卡住或切到背景時，不算對方斷線
+  links.forEach((l,k)=>{if(n-l.t>6000){links.delete(k);gone=true;if(!padMode&&l.c)try{l.c.close()}catch(e){}}});if(gone)fire();
+  if(padMode&&code){tell(true);dial();faceTick();if(!links.size&&n-padT0>12000){const net=relayUp()||(padPeer&&padPeer.open);$('padP').textContent=net?'找不到大螢幕（代碼 '+code+'）。請確認大螢幕還開著遊戲，再重新掃描畫面上的 QR code。':'這支手機連不上配對伺服器。請換個網路，例如關掉 Wi-Fi 改用行動網路。';$('padJ').hidden=false}}
   else if(hosting)tell(true)},700);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&padMode){keepOn();padT0=now();relays.forEach(q=>{if(!q.connected)q.reconnect()});dial()}});
 const keepOn=()=>{try{navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){}};
-const pub=()=>{if(!hosting||!room)return;room.presence({t:'host',code,ph:S.phase,p:seats.map((s,i)=>({id:s.pid,a:s.a,d:i===0,tk:!!phones[s.pid],off:!!(RD[i-1]&&RD[i-1].off>0)}))}).catch(()=>{})};
+const pub=()=>{if(!hosting||!room)return;room.presence({t:'host',code,ph:S.phase,p:seats.map((s,i)=>({id:s.pid,a:s.a,d:i===0,tk:!!phones[s.pid],fv:FACES[s.pid]?FACES[s.pid].v:0,off:!!(RD[i-1]&&RD[i-1].off>0)}))}).catch(()=>{})};
 const hostPeers=ps=>{const me=ps.find(p=>p.sameTab);if(!me)return;const had=Object.keys(phones);for(const k in phones)delete phones[k];let ch=false;
-  for(const p of ps){const q=p.presence;if(!q||q.t!=='pad'||!Number.isInteger(q.pid)||q.pid<0||q.pid>4||phones[q.pid])continue;phones[q.pid]={x:clamp(+q.x||0,-1,1),h:q.h===true};const s=seats.find(z=>z.pid===q.pid);if(s&&s.dev!=='phone'){s.dev='phone';ch=true}}
+  for(const p of ps){const q=p.presence;if(!q||q.t!=='pad'||!Number.isInteger(q.pid)||q.pid<0||q.pid>4||phones[q.pid])continue;phones[q.pid]={x:clamp(+q.x||0,-1,1),h:q.h===true,id:q.id};const s=seats.find(z=>z.pid===q.pid);if(s&&s.dev!=='phone'){s.dev='phone';ch=true}}
   for(const k of had)if(!phones[k]){const s=seats.find(z=>z.pid===+k);if(s&&s.dev==='phone'){s.dev='cpu';ch=true}}
-  $('phN').textContent=`已連上 ${ps.length-1} 支手機，${Object.keys(phones).length} 支選好座位`;if(ch){pub();if(S.phase==='menu'){const o=!$('phD').hidden;toMenu();$('phD').hidden=!o}}};
+  for(const k in FACES)if(FACES[k].from&&(!phones[k]||phones[k].id!==FACES[k].from))setFace(k,'');
+  $('phN').textContent=`已連上 ${ps.length-1} 支手機，${Object.keys(phones).length} 支選好座位`;if(ch){pub();if(S.phase==='menu'){const o=[...document.querySelectorAll('.dlg:not([hidden])')];toMenu();o.forEach(d=>d.hidden=false)}}};
 $('phone').onclick=async()=>{$('phD').hidden=false;if(!hosting){$('phT').textContent='連線中…';$('qr').innerHTML='';$('code').textContent=''}
   const r=await netHost();if(!r){$('phT').textContent='連不上配對伺服器。請檢查網路後關掉再按一次，或讓電腦改連手機熱點。';return}
-  $('code').textContent=code;if(PAGE_URL&&window.qrcode){const q=qrcode(0,'M');q.addData(PAGE_URL+'#pad-'+code);q.make();$('qr').innerHTML=q.createSvgTag(5,20)}
+  $('code').textContent=code;if(PAGE_URL&&window.qrcode){const q=qrcode(0,'M');q.addData(PAGE_URL+'#pad-'+code+(secret?'-'+secret:''));q.make();$('qr').innerHTML=q.createSvgTag(5,20)}
   $('phT').textContent='用手機相機掃描，選座位就能玩，不用登入。連同一個 Wi-Fi 反應最快，用行動網路也可以。';hosting=true;pub();fire()};
-const pad={host:null,pid:null,x:0,h:false};
+const pad={host:null,pid:null,x:0,h:false,face:'',fv:null,mine:null};
+let faceT=-9e9;const faceTick=async()=>{const b=$('padF');if(pad.fv===null||!pad.mine)return;if(pad.mine.fv===pad.fv){b.textContent=pad.face?'臉放上去了，按這裡重拍':'自拍，把臉放上去';return}if(now()-faceT<1800)return;faceT=now();b.textContent=await sendFace()?'照片傳送中…':'要先掃大螢幕的 QR code 連線，才能傳照片'};
+$('padF').onclick=()=>openFace('拍一張你的臉',!!pad.face,u=>{pad.face=u;pad.fv=u?1+Math.floor(R()*1e9):0;faceT=-9e9;faceTick()});
 const padSend=()=>{if(room)room.presence({t:'pad',host:pad.host,pid:pad.pid,x:Math.round(pad.x*100)/100,h:pad.h}).catch(()=>{})};
 let padSig='';const padPeers=ps=>{const hs=ps.filter(p=>p.presence&&p.presence.t==='host'&&Array.isArray(p.presence.p)&&!p.sameTab),h=hs[0];
   if(!h){pad.host=null;if(links.size===0&&padSig&&(padT0=now()))$('padP').textContent='和大螢幕斷線了，重新連線中…';$('padS').innerHTML='';padSig='';return}
   pad.host=h.peer;$('padJ').hidden=true;const L=h.presence.p.slice(0,5).filter(s=>s&&ANIMALS[s.a]&&Number.isInteger(s.id)),mine=L.find(s=>s.id===pad.pid);
-  $('padT').textContent=mine?(mine.d?'你是船長':ANIMALS[mine.a].n+(mine.off?'落水了！':'')):'選一個座位';$('padP').textContent=mine?(mine.d?'左右滑轉彎，按住衝刺':'左右滑閃躲，按住抓緊'):'已連上大螢幕';$('padH').textContent=mine&&mine.d?'按住衝刺':'按住抓緊';
+  pad.mine=mine;$('padF').hidden=!mine;$('padT').textContent=mine?(mine.d?'你是船長':ANIMALS[mine.a].n+(mine.off?'落水了！':'')):'選一個座位';$('padP').textContent=mine?(mine.d?'左右滑轉彎，按住衝刺':'左右滑閃躲，按住抓緊'):'已連上大螢幕';$('padH').textContent=mine&&mine.d?'按住衝刺':'按住抓緊';
   if(mine&&mine.off&&!pad.was&&navigator.vibrate)try{navigator.vibrate(200)}catch(e){}pad.was=!!(mine&&mine.off);
   const sig=JSON.stringify([L.map(s=>[s.id,s.a,s.d,s.tk]),pad.pid]);if(sig!==padSig){padSig=sig;$('padS').innerHTML=L.map(s=>`<button data-i="${s.id}" aria-pressed="${s.id===pad.pid}"${s.tk&&s.id!==pad.pid?' disabled':''}>${face(s.a)}${s.tk&&s.id!==pad.pid?'有人了':s.d?'船長':'泳圈'}</button>`).join('')}};
 pick('padS',i=>{pad.pid=i;padSend();if(room)padPeers(room.peers())});
-const bePad=()=>{padMode=true;hosting=false;$('pad').hidden=false;$('menu').hidden=true;document.querySelectorAll('.dlg').forEach(d=>d.hidden=true);keepOn();code='';relays.forEach(q=>q.end(true));relays=[];const c=(location.hash.match(/^#pad-([a-z]{6})$/)||[])[1];padSend();if(c)netPad(c);else{$('padJ').hidden=false;$('padP').textContent='輸入大螢幕上的 6 個英文字母代碼'}};
-$('padJ').addEventListener('submit',e=>{e.preventDefault();const c=$('padCode').value.trim().toLowerCase();if(/^[a-z]{6}$/.test(c))netPad(c);else $('padP').textContent='代碼是 6 個英文字母，請再看一次大螢幕'});
+const bePad=()=>{padMode=true;hosting=false;$('pad').hidden=false;$('menu').hidden=true;document.querySelectorAll('.dlg').forEach(d=>d.hidden=true);keepOn();code='';relays.forEach(q=>q.end(true));relays=[];const M=location.hash.match(/^#pad-([a-z]{6})(?:-([a-z2-7]{16}))?$/)||[],c=M[1];setSecret(M[2]);padSend();if(c)netPad(c);else{$('padJ').hidden=false;$('padP').textContent='輸入大螢幕上的 6 個英文字母代碼'}};
+$('padJ').addEventListener('submit',e=>{e.preventDefault();const c=$('padCode').value.trim().toLowerCase();if(/^[a-z]{6}$/.test(c)){if(c!==code)setSecret('');netPad(c)}else $('padP').textContent='代碼是 6 個英文字母，請再看一次大螢幕'});
 $('bePad').onclick=bePad;
 {const z=$('padZ');let id=null,x0=0;const set=x=>{pad.x=x;$('knob').style.transform=`translateX(${x*Math.min(150,z.clientWidth/2-48)}px)`;padSend()};
  z.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;x0=e.clientX;try{z.setPointerCapture(id)}catch(q){}});z.addEventListener('pointermove',e=>{if(e.pointerId===id)set(clamp((e.clientX-x0)/70,-1,1))});for(const n of['pointerup','pointercancel'])z.addEventListener(n,e=>{if(e.pointerId===id){id=null;set(0)}});
  holdBtn($('padH'),v=>{pad.h=v;padSend()})}
-const route=()=>{if(/^#pad/.test(location.hash)&&!padMode)bePad()};addEventListener('hashchange',route);
+const route=()=>{if(/^#pad/.test(location.hash))bePad()};addEventListener('hashchange',route);
 
 seats.forEach(s=>{if(s.dev==='phone')s.dev='cpu'}); // 上次連線的手機已經不在
 

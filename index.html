@@ -41,7 +41,7 @@ button:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
     <div class="seats" id="seats"></div>
     <div class="opts" id="maps"></div>
     <div class="line"><div class="seg" id="durs"></div><div class="seg" id="diffs"></div></div>
-    <div class="line"><div class="seg"><button id="sticky" aria-pressed="false">黏黏手（小小孩、單手玩）</button><button id="phone">用手機當把手</button></div></div>
+    <div class="line"><div class="seg"><button id="sticky" aria-pressed="false">黏黏手（小小孩、單手玩）</button><button id="phone">用手機當把手</button></div><div class="seg"><button id="selfie">自拍，把臉放上去</button></div></div>
     <div class="last"><button id="mute" aria-pressed="false">靜音</button><button id="how">玩法</button><button class="go" id="play">開船！</button></div>
   </div>
 </main>
@@ -85,7 +85,7 @@ button:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
 #qr{display:grid;justify-items:center}#qr svg{width:min(220px,56vw);height:auto;background:#fff;border-radius:12px}
 #code{font-size:30px;letter-spacing:4px;user-select:text}
 </style>
-<div class="dlg" id="edD" hidden><div class="box"><h2 id="edT"></h2><div class="pick" id="edA"></div><div class="pick six" id="edU"></div><div class="dev" id="edV"></div><div class="btns"><button class="go" data-close>完成</button></div></div></div>
+<div class="dlg" id="edD" hidden><div class="box"><h2 id="edT"></h2><div class="pick" id="edA"></div><div class="pick six" id="edU"></div><div class="dev" id="edV"></div><div class="btns"><button class="go" data-close>完成</button><button id="edF">自拍換臉</button></div></div></div>
 <div class="dlg" id="howD" hidden><div class="box"><h2>怎麼玩</h2><p>船長急轉彎把大家甩進湖裡，泳圈上的人撐到時間結束。繩子繃緊、撞到東西都會掉握力，握力歸零就落水，幾秒後會游回來。</p><dl class="keys"><dt>觸控、滑鼠</dt><dd>畫面左右拖曳轉向，按住橘色圓鈕抓緊或衝刺</dd><dt>方向鍵</dt><dd>左右轉向，Enter 抓緊或衝刺，船長按下鍵減速</dd><dt>WASD</dt><dd>第二位玩家，空白鍵抓緊或衝刺</dd><dt>遊戲手把</dt><dd>左搖桿轉向，A 鍵抓緊或衝刺</dd><dt>抓緊</dt><dd>握力掉得慢，但手會酸，也比較難轉向</dd><dt>湖上道具</dt><dd>船撿紅球變岩漿、藍球結冰；泳圈撿星星加 5 分、綠球得強力膠</dd></dl><div class="btns"><button class="go" data-close>知道了</button></div></div></div>
 <div class="dlg" id="phD" hidden><div class="box"><h2>用手機當把手</h2><p id="phT">連線中…</p><div id="qr"></div><p>配對代碼 <span id="code"></span></p><p id="phN"></p><div class="btns"><button class="go" data-close>完成</button><button id="bePad">這台裝置要當把手</button></div></div></div>
 <div class="dlg" id="paD" hidden><div class="box"><h2>休息一下</h2><div class="btns"><button class="go" id="resume">繼續</button><button id="restart">重新開始</button><button id="home">回選單</button></div></div></div>
@@ -95,15 +95,22 @@ button:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
 #pad{position:fixed;inset:0;background:var(--deep);color:#fff;display:flex;flex-direction:column;gap:12px;padding:14px 16px max(18px,env(safe-area-inset-bottom));touch-action:none}
 #pad h2{margin:0;font-size:28px}#pad p{margin:0}#padS{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;color:var(--ink)}#padS button{padding:4px 2px;font-size:14px;line-height:1.2;display:grid;justify-items:center}#padS img{width:100%;max-width:54px}
 #padZ{flex:1;border-radius:24px;background:#0f7896;position:relative;padding-top:14px;font-size:20px;overflow:hidden;text-align:center}
-#padJ{display:flex;gap:8px}#padJ input{flex:1;font:inherit;font-size:22px;min-height:48px;border:0;border-radius:12px;padding:6px 14px;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text;touch-action:auto}#padJ button{color:var(--ink)}#padS button:disabled{opacity:.45}
+#padF{background:var(--sun);color:var(--ink)}#padJ{display:flex;gap:8px}#padJ input{flex:1;font:inherit;font-size:22px;min-height:48px;border:0;border-radius:12px;padding:6px 14px;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text;touch-action:auto}#padJ button{color:var(--ink)}#padS button:disabled{opacity:.45}
 #knob{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px;border-radius:50%;background:var(--sun);box-shadow:0 6px 0 #b98f00}
 #padH{height:26%;min-height:96px;border-radius:24px;background:var(--vest);color:#2b0d00;font-size:30px;touch-action:none}#padH.on{background:#ffa16e}
 </style>
-<section id="pad" hidden><h2 id="padT">選一個座位</h2><p id="padP" role="status">尋找大螢幕中…</p><form id="padJ" hidden><input id="padCode" aria-label="配對代碼" maxlength="6" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="配對代碼"><button>連線</button></form><div id="padS"></div><div id="padZ">在這裡左右滑<div id="knob"></div></div><button id="padH">按住抓緊</button></section>
+<section id="pad" hidden><h2 id="padT">選一個座位</h2><p id="padP" role="status">尋找大螢幕中…</p><form id="padJ" hidden><input id="padCode" aria-label="配對代碼" maxlength="6" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="配對代碼"><button>連線</button></form><div id="padS"></div><button id="padF" hidden>自拍，把臉放上去</button><div id="padZ">在這裡左右滑<div id="knob"></div></div><button id="padH">按住抓緊</button></section>
+
+<style>
+#fC{width:min(300px,68vw,46vh);aspect-ratio:1;border-radius:50%;justify-self:center;touch-action:none;box-shadow:0 0 0 6px var(--sun)}
+#fZL{display:grid;gap:2px}#fZ{width:100%;height:44px;accent-color:var(--vest);touch-action:none}#fV{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#fFL{position:relative;display:grid;place-items:center;min-height:44px;border-radius:12px;padding:6px 14px;background:#dcf4f8;cursor:pointer}#fF{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}#fFL:focus-within{outline:4px solid var(--ink)}
+</style>
+<div class="dlg" id="faceD" hidden><div class="box"><h2 id="fT"></h2><p id="fM" role="status"></p><canvas id="fC" width="320" height="320" aria-label="照片預覽"></canvas><video id="fV" playsinline muted></video><label id="fZL">放大縮小<input id="fZ" type="range" min="1" max="4" step=".01" value="1.3"></label><div class="btns"><button class="go" id="fShot">拍照</button><button class="go" id="fOK">放上去</button><button id="fAgain">重拍</button><label id="fFL">選照片或拍照<input type="file" id="fF" accept="image/*" capture="user"></label><button id="fDel">拿掉照片</button><button id="fNo">取消</button></div><p style="font-size:14px">照片不會存檔，關掉網頁就消失。用手機自拍時，照片只會加密傳到大螢幕。</p></div></div>
 
 <script src="vendor/three.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/mqtt.min.js"></script>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=4"></script>
 </body></html>
